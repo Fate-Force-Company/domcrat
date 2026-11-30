@@ -51,6 +51,29 @@ export function clampZoom(zoom: number, min = 0.6, max = 2.2): number {
   return Math.round(Math.max(min, Math.min(max, zoom)) * 100) / 100;
 }
 
+export const VIEWER_ZOOM_MIN = 60;
+export const VIEWER_ZOOM_MAX = 200;
+export const VIEWER_ZOOM_DEFAULT = 100;
+export const VIEWER_ZOOM_STEP = 10;
+
+export function clampViewerZoomPercent(percent: number): number {
+  return Math.round(
+    Math.max(VIEWER_ZOOM_MIN, Math.min(VIEWER_ZOOM_MAX, percent)),
+  );
+}
+
+/**
+ * Maps a zoom percentage (60%–200%, default 100%) to a camera distance along
+ * the current orbit ray: higher percentage moves camera closer to the model.
+ */
+export function zoomPercentToDistance(
+  baseDistance: number,
+  zoomPercent: number,
+): number {
+  const clamped = clampViewerZoomPercent(zoomPercent);
+  return baseDistance * (100 / clamped);
+}
+
 export interface BoundingMetrics {
   sizeX: number;
   sizeY: number;

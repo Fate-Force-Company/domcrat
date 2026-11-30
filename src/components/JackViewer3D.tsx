@@ -2,20 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   AlertTriangle,
+  Minus,
   Move3D,
   Pause,
   Play,
+  Plus,
   RefreshCw,
-  RotateCcw,
   RotateCw,
 } from 'lucide-react';
 import {
   MODEL_FILENAME,
+  VIEWER_ZOOM_DEFAULT,
+  VIEWER_ZOOM_MAX,
+  VIEWER_ZOOM_MIN,
+  VIEWER_ZOOM_STEP,
+  clampViewerZoomPercent,
   computeModelFit,
   fetchArrayBufferWithFallback,
+  zoomPercentToDistance,
 } from '../utils/assets';
 
 type ViewerStatus = 'loading' | 'ready' | 'error';
@@ -23,23 +29,33 @@ type ViewerStatus = 'loading' | 'ready' | 'error';
 const DESKTOP_CAMERA_POS = new THREE.Vector3(3.45, 2.2, 4.25);
 const DESKTOP_TARGET_POS = new THREE.Vector3(0, 1.15, 0);
 
+// Reusable scratch vector outside render loop (zero GC allocation per frame)
+const _camOffset = new THREE.Vector3();
+
 function getResponsiveView(aspect: number) {
   if (aspect < 0.85) {
+    const cameraPos = new THREE.Vector3(4.35, 2.55, 5.25);
+    const targetPos = new THREE.Vector3(0, 0.92, 0);
     return {
-      cameraPos: new THREE.Vector3(4.35, 2.55, 5.25),
-      targetPos: new THREE.Vector3(0, 0.92, 0),
+      cameraPos,
+      targetPos,
+      baseDistance: cameraPos.distanceTo(targetPos),
     };
   }
+  const cameraPos = DESKTOP_CAMERA_POS.clone();
+  const targetPos = DESKTOP_TARGET_POS.clone();
   return {
-    cameraPos: DESKTOP_CAMERA_POS.clone(),
-    targetPos: DESKTOP_TARGET_POS.clone(),
+    cameraPos,
+    targetPos,
+    baseDistance: cameraPos.distanceTo(targetPos),
   };
 }
 
 function detectSoftwareWebGL(): boolean {
   try {
     const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+    const gl =
+      probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
     if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
@@ -51,6 +67,85 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
+/**
+ * Builds a high-contrast industrial studio PMREM environment map with dark
+ * negative-fill walls and 4 crisp rectangular studio softboxes for authentic
+ * specular reflections across cylindrical red metallic paint and black steel.
+ */
+function createStudioEnvironment(
+  renderer: THREE.WebGLRenderer,
+): THREE.WebGLRenderTarget {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x16181d);
+
+  const disposables: Array<{ dispose: () => void }> = [];
+
+  // Dark studio negative-fill enclosure for rich crimson contrast on curved metal
+  const roomGeo = new THREE.BoxGeometry(26, 18, 26);
+  const roomMat = new THREE.MeshBasicMaterial({
+    color: 0x1b1e24,
+    side: THREE.BackSide,
+  });
+  const room = new THREE.Mesh(roomGeo, roomMat);
+  room.position.y = 4;
+  envScene.add(room);
+  disposables.push(roomGeo, roomMat);
+
+  // Neutral-light studio floor bounce for natural under-reflections
+  const floorGeo = new THREE.PlaneGeometry(24, 24);
+  const floorMat = new THREE.MeshBasicMaterial({
+    color: 0xd0d5de,
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -4.5;
+  envScene.add(floor);
+  disposables.push(floorGeo, floorMat);
+
+  const addSoftbox = (
+    width: number,
+    height: number,
+    pos: [number, number, number],
+    lookAt: [number, number, number],
+    rgb: [number, number, number],
+  ) => {
+    const geo = new THREE.PlaneGeometry(width, height);
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]),
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+    envScene.add(mesh);
+    disposables.push(geo, mat);
+  };
+
+  // 1. Overhead primary softbox
+  addSoftbox(11, 7, [0, 8.2, 0.8], [0, 0, 0], [3.1, 3.05, 2.95]);
+  // 2. Left tall vertical key strip softbox (creates crisp studio highlight along cylinder)
+  addSoftbox(4.2, 10.5, [-8.2, 3.2, 4.2], [0, 1.2, 0], [4.2, 4.05, 3.85]);
+  // 3. Right secondary cool fill strip
+  addSoftbox(3.4, 8.5, [8.4, 2.8, 2.8], [0, 1.2, 0], [2.3, 2.45, 2.75]);
+  // 4. Back rim softbox for strong metallic silhouette separation
+  addSoftbox(8.5, 4.5, [-2.5, 4.8, -8.5], [0, 1.2, 0], [3.0, 3.3, 3.8]);
+
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileCubemapShader();
+  const envRT = pmremGenerator.fromScene(envScene, 0.035);
+  pmremGenerator.dispose();
+
+  for (const item of disposables) {
+    item.dispose();
+  }
+
+  return envRT;
+}
+
+/**
+ * Creates a soft procedural radial contact shadow texture placed directly
+ * beneath the jack's base platform to ground it visually with weight.
+ */
 function createContactShadowTexture(): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -61,20 +156,93 @@ function createContactShadowTexture(): THREE.CanvasTexture {
     const grad = ctx.createRadialGradient(
       size / 2,
       size / 2,
-      size * 0.06,
+      size * 0.04,
       size / 2,
       size / 2,
       size * 0.48,
     );
-    grad.addColorStop(0, 'rgba(17, 17, 17, 0.34)');
-    grad.addColorStop(0.55, 'rgba(17, 17, 17, 0.14)');
-    grad.addColorStop(1, 'rgba(17, 17, 17, 0.0)');
+    grad.addColorStop(0, 'rgba(17, 19, 24, 0.44)');
+    grad.addColorStop(0.38, 'rgba(17, 19, 24, 0.24)');
+    grad.addColorStop(0.72, 'rgba(17, 19, 24, 0.08)');
+    grad.addColorStop(1, 'rgba(17, 19, 24, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+/**
+ * Fixes Blender GLB backface/transparency artifacts (DoubleSide + opaque flags)
+ * and upgrades red metallic enamel to MeshPhysicalMaterial with clearcoat while
+ * preserving the Stayer Red Force label texture and matte black metal parts.
+ */
+function upgradeMaterial(origMat: THREE.Material): THREE.Material {
+  if (origMat instanceof THREE.MeshStandardMaterial) {
+    const hasTexture = Boolean(origMat.map);
+    const c = origMat.color;
+    const isRedMetal = !hasTexture && c.r > 0.35 && c.r > c.g * 2 && c.r > c.b * 2;
+    const isDarkPart = !hasTexture && c.r < 0.12 && c.g < 0.12 && c.b < 0.12;
+
+    if (isRedMetal) {
+      const physical = new THREE.MeshPhysicalMaterial({
+        name: origMat.name,
+        color: origMat.color.clone(),
+        map: origMat.map,
+        normalMap: origMat.normalMap,
+        roughnessMap: origMat.roughnessMap,
+        metalnessMap: origMat.metalnessMap,
+        aoMap: origMat.aoMap,
+        emissive: origMat.emissive.clone(),
+        emissiveIntensity: origMat.emissiveIntensity,
+        metalness: Math.min(origMat.metalness, 0.9),
+        roughness: 0.28,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.16,
+        envMapIntensity: 1.25,
+        side: THREE.DoubleSide,
+        transparent: false,
+        opacity: 1,
+        depthWrite: true,
+        depthTest: true,
+        alphaTest: 0,
+      });
+      physical.needsUpdate = true;
+      origMat.dispose();
+      return physical;
+    }
+
+    // Preserve texture (Stayer Red Force label) or matte black hardware
+    origMat.side = THREE.DoubleSide;
+    origMat.transparent = false;
+    origMat.opacity = 1;
+    origMat.depthWrite = true;
+    origMat.depthTest = true;
+    origMat.alphaTest = 0;
+
+    if (isDarkPart) {
+      // Lift pure 0,0,0 slightly to dark powder-coated charcoal so rim light sculpts the handle
+      origMat.color.set('#181A1F');
+      origMat.metalness = 0.32;
+      origMat.roughness = 0.6;
+      origMat.envMapIntensity = 1.05;
+    } else if (hasTexture) {
+      origMat.envMapIntensity = 0.9;
+    }
+
+    origMat.needsUpdate = true;
+    return origMat;
+  }
+
+  origMat.side = THREE.DoubleSide;
+  origMat.transparent = false;
+  origMat.opacity = 1;
+  origMat.depthWrite = true;
+  origMat.depthTest = true;
+  origMat.alphaTest = 0;
+  origMat.needsUpdate = true;
+  return origMat;
 }
 
 export function JackViewer3D() {
@@ -84,13 +252,14 @@ export function JackViewer3D() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [zoomPercent, setZoomPercent] = useState(VIEWER_ZOOM_DEFAULT);
   const [reloadToken, setReloadToken] = useState(0);
 
   // Refs synced with Three.js loop without recreating WebGLRenderer
   const isPlayingRef = useRef(isPlaying);
   const autoRotateRef = useRef(autoRotate);
+  const zoomPercentRef = useRef(zoomPercent);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const resetAnimRef = useRef(false);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -103,8 +272,16 @@ export function JackViewer3D() {
     }
   }, [autoRotate]);
 
-  const handleResetView = useCallback(() => {
-    resetAnimRef.current = true;
+  useEffect(() => {
+    zoomPercentRef.current = zoomPercent;
+  }, [zoomPercent]);
+
+  const handleZoomOut = useCallback(() => {
+    setZoomPercent((prev) => clampViewerZoomPercent(prev - VIEWER_ZOOM_STEP));
+  }, []);
+
+  const handleZoomIn = useCallback(() => {
+    setZoomPercent((prev) => clampViewerZoomPercent(prev + VIEWER_ZOOM_STEP));
   }, []);
 
   const handleRetry = useCallback(() => {
@@ -125,13 +302,13 @@ export function JackViewer3D() {
 
     const isSoftwareGl = detectSoftwareWebGL();
 
-    // Renderer
+    // Renderer (alpha: true so the CSS studio radial gradient shows cleanly behind the model)
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         powerPreference: 'high-performance',
-        alpha: false,
+        alpha: true,
       });
     } catch {
       setStatus('error');
@@ -141,9 +318,10 @@ export function JackViewer3D() {
       return;
     }
 
+    renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 0.98;
     renderer.setPixelRatio(
       isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2),
     );
@@ -165,90 +343,80 @@ export function JackViewer3D() {
 
     // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#F7F7F8');
-    scene.fog = new THREE.Fog('#F7F7F8', 11, 24);
 
-    // Mandatory Studio PBR Environment Map (RoomEnvironment via PMREMGenerator)
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    // High-contrast custom studio PMREM environment with softboxes & negative fill
+    const envRT = createStudioEnvironment(renderer);
     scene.environment = envRT.texture;
-    roomEnv.dispose();
-    pmremGenerator.dispose();
 
     // Camera
     const initialAspect = initialWidth / initialHeight;
-    let activeDefaultView = getResponsiveView(initialAspect);
+    let activeView = getResponsiveView(initialAspect);
     const camera = new THREE.PerspectiveCamera(38, initialAspect, 0.1, 60);
-    camera.position.copy(activeDefaultView.cameraPos);
+    camera.position.copy(activeView.cameraPos);
 
-    // OrbitControls
+    // OrbitControls — enableZoom is FALSE so wheel events always scroll the page freely
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(activeDefaultView.targetPos);
+    controls.target.copy(activeView.targetPos);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.autoRotate = autoRotateRef.current;
     controls.autoRotateSpeed = 1.5;
     controls.enablePan = false;
-    controls.minDistance = 2.2;
-    controls.maxDistance = 9.5;
+    controls.enableZoom = false;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 12;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
     controls.minPolarAngle = 0.15;
     controls.update();
     controlsRef.current = controls;
 
-    const onControlStart = () => {
-      resetAnimRef.current = false;
-    };
-    controls.addEventListener('start', onControlStart);
-
-    // Studio 3-point lighting rig (warm key + cool hemi fill + crisp rim)
-    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0xd4d4d8, 0.85);
+    // Studio 3-point lighting rig
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd5d9e0, 0.5);
     hemiLight.position.set(0, 10, 0);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.85);
-    keyLight.position.set(4.5, 7.5, 5.5);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.2);
+    keyLight.position.set(4.2, 7.2, 5.2);
+    keyLight.castShadow = !isSoftwareGl;
     if (!isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      keyLight.shadow.mapSize.set(2048, 2048);
       keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 20;
-      const d = 3.2;
+      keyLight.shadow.camera.far = 18;
+      const d = 2.6;
       keyLight.shadow.camera.left = -d;
       keyLight.shadow.camera.right = d;
       keyLight.shadow.camera.top = d;
       keyLight.shadow.camera.bottom = -d;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
+      keyLight.shadow.radius = 4;
+      keyLight.shadow.bias = -0.0004;
+      keyLight.shadow.normalBias = 0.025;
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
-    rimLight.position.set(-4.5, 4.2, -5.0);
+    const rimLight = new THREE.DirectionalLight(0xdce8ff, 1.1);
+    rimLight.position.set(-4.8, 4.4, -4.6);
     scene.add(rimLight);
 
-    // Studio floor shadow catcher + subtle architectural grid ring + contact shadow
+    // Ground shadow catcher (y = 0) + soft radial contact shadow disc
     const shadowPlaneGeo = new THREE.PlaneGeometry(18, 18);
-    const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.16 });
+    const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.24 });
     const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.position.y = 0;
-    shadowPlane.receiveShadow = !isSoftwareGl;
+    shadowPlane.receiveShadow = true;
     scene.add(shadowPlane);
 
     const contactTexture = createContactShadowTexture();
-    const contactGeo = new THREE.CircleGeometry(1.45, 48);
+    const contactGeo = new THREE.PlaneGeometry(2.55, 1.95);
     const contactMat = new THREE.MeshBasicMaterial({
       map: contactTexture,
       transparent: true,
       depthWrite: false,
-      opacity: isSoftwareGl ? 0.52 : 0.28,
+      opacity: isSoftwareGl ? 0.58 : 0.34,
     });
     const contactShadow = new THREE.Mesh(contactGeo, contactMat);
     contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.y = 0.004;
+    contactShadow.position.y = 0.003;
     scene.add(contactShadow);
 
     const studioRingGeo = new THREE.RingGeometry(2.05, 2.075, 72);
@@ -256,12 +424,12 @@ export function JackViewer3D() {
       color: 0xd1d5db,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.36,
       depthWrite: false,
     });
     const studioRing = new THREE.Mesh(studioRingGeo, studioRingMat);
     studioRing.rotation.x = -Math.PI / 2;
-    studioRing.position.y = 0.002;
+    studioRing.position.y = 0.0015;
     scene.add(studioRing);
 
     // Model & Animation state
@@ -301,19 +469,18 @@ export function JackViewer3D() {
             if (disposed) return;
             const model = gltf.scene;
 
-            // Traverse meshes for shadows and calibrated PBR environment reflections
+            // Fix backface culling & accidental transparency + upgrade PBR materials
+            // IMPORTANT: Never call computeVertexNormals() to preserve Blender Smooth by Angle
             model.traverse((child) => {
               if ((child as THREE.Mesh).isMesh) {
                 const mesh = child as THREE.Mesh;
-                mesh.castShadow = !isSoftwareGl;
-                mesh.receiveShadow = !isSoftwareGl;
-                const materials = Array.isArray(mesh.material)
-                  ? mesh.material
-                  : [mesh.material];
-                for (const mat of materials) {
-                  if (mat && 'envMapIntensity' in mat) {
-                    (mat as THREE.MeshStandardMaterial).envMapIntensity = 1.05;
-                  }
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                if (Array.isArray(mesh.material)) {
+                  mesh.material = mesh.material.map((m) => upgradeMaterial(m));
+                } else if (mesh.material) {
+                  mesh.material = upgradeMaterial(mesh.material);
                 }
               }
             });
@@ -352,7 +519,6 @@ export function JackViewer3D() {
                 action.setLoop(THREE.LoopRepeat, Infinity);
                 action.play();
               });
-              // Advance 1 tiny step so frame 0 pose binds cleanly before first draw
               mixer.update(0.01);
             }
 
@@ -394,10 +560,18 @@ export function JackViewer3D() {
         camera.aspect = nextAspect;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        activeDefaultView = getResponsiveView(nextAspect);
+        activeView = getResponsiveView(nextAspect);
         if (wasPortrait !== isPortrait) {
-          camera.position.copy(activeDefaultView.cameraPos);
-          controls.target.copy(activeDefaultView.targetPos);
+          const targetDist = zoomPercentToDistance(
+            activeView.baseDistance,
+            zoomPercentRef.current,
+          );
+          _camOffset
+            .copy(activeView.cameraPos)
+            .sub(activeView.targetPos)
+            .setLength(targetDist);
+          controls.target.copy(activeView.targetPos);
+          camera.position.copy(controls.target).add(_camOffset);
           controls.update();
         }
       }
@@ -413,7 +587,7 @@ export function JackViewer3D() {
     );
     intersectionObserver.observe(container);
 
-    // Software-WebGL fenceSync pacing helper (prevents main-thread starvation on SwiftShader)
+    // Software-WebGL fenceSync pacing helper
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (typeof gl.fenceSync === 'function') {
@@ -424,7 +598,9 @@ export function JackViewer3D() {
             if (sync) gl.deleteSync(sync);
             return;
           }
-          const state = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+          const state = sync
+            ? gl.getSyncParameter(sync, gl.SYNC_STATUS)
+            : gl.SIGNALED;
           if (state === gl.UNSIGNALED) {
             frameId = window.setTimeout(poll, 8);
           } else {
@@ -449,55 +625,19 @@ export function JackViewer3D() {
           mixer.update(delta);
         }
 
-        if (resetAnimRef.current) {
-          const dampSpeed = 6.5;
-          const targetCam = activeDefaultView.cameraPos;
-          const targetLook = activeDefaultView.targetPos;
-          camera.position.x = THREE.MathUtils.damp(
-            camera.position.x,
-            targetCam.x,
-            dampSpeed,
-            delta,
-          );
-          camera.position.y = THREE.MathUtils.damp(
-            camera.position.y,
-            targetCam.y,
-            dampSpeed,
-            delta,
-          );
-          camera.position.z = THREE.MathUtils.damp(
-            camera.position.z,
-            targetCam.z,
-            dampSpeed,
-            delta,
-          );
-          controls.target.x = THREE.MathUtils.damp(
-            controls.target.x,
-            targetLook.x,
-            dampSpeed,
-            delta,
-          );
-          controls.target.y = THREE.MathUtils.damp(
-            controls.target.y,
-            targetLook.y,
-            dampSpeed,
-            delta,
-          );
-          controls.target.z = THREE.MathUtils.damp(
-            controls.target.z,
-            targetLook.z,
-            dampSpeed,
-            delta,
-          );
-
-          if (
-            camera.position.distanceTo(targetCam) < 0.015 &&
-            controls.target.distanceTo(targetLook) < 0.015
-          ) {
-            camera.position.copy(targetCam);
-            controls.target.copy(targetLook);
-            resetAnimRef.current = false;
-          }
+        // Smoothly interpolate camera distance along current direction vector
+        // without altering user orbit angle or fighting autoRotate
+        _camOffset.copy(camera.position).sub(controls.target);
+        const currentDist = _camOffset.length();
+        const targetDist = zoomPercentToDistance(
+          activeView.baseDistance,
+          zoomPercentRef.current,
+        );
+        if (currentDist > 0.0001 && Math.abs(currentDist - targetDist) > 0.002) {
+          const alpha = 1 - Math.exp(-8 * delta);
+          const nextDist = THREE.MathUtils.lerp(currentDist, targetDist, alpha);
+          _camOffset.setLength(nextDist);
+          camera.position.copy(controls.target).add(_camOffset);
         }
 
         controls.update();
@@ -523,10 +663,12 @@ export function JackViewer3D() {
       clearTimeout(frameId);
       intersectionObserver.disconnect();
       resizeObserver.disconnect();
-      controls.removeEventListener('start', onControlStart);
       controls.dispose();
       controlsRef.current = null;
-      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+      renderer.domElement.removeEventListener(
+        'webglcontextlost',
+        handleContextLost,
+      );
 
       if (mixer) {
         mixer.stopAllAction();
@@ -570,11 +712,7 @@ export function JackViewer3D() {
   }, [reloadToken]);
 
   return (
-    <section
-      id="model"
-      aria-labelledby="hero-title"
-      className="pt-16 bg-white"
-    >
+    <section id="model" aria-labelledby="hero-title" className="pt-16 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 lg:pt-8 lg:pb-12">
         {/* Compact minimalist title block */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
@@ -594,11 +732,11 @@ export function JackViewer3D() {
           </p>
         </div>
 
-        {/* Large clean studio 3D viewport (~75-82% viewport height) */}
+        {/* Large clean studio 3D viewport with subtle radial gradient background */}
         <div
           data-testid="jack-3d-viewport"
           data-state={status}
-          className="relative w-full h-[68vh] min-h-[460px] max-h-[760px] rounded-xl border border-[#E5E7EB] bg-[#F7F7F8] overflow-hidden"
+          className="studio-viewport-bg relative w-full h-[68vh] min-h-[480px] max-h-[760px] rounded-xl border border-[#E5E7EB] overflow-hidden"
         >
           {/* Isolated dedicated WebGL canvas mount */}
           <div
@@ -607,11 +745,14 @@ export function JackViewer3D() {
             className="w-full h-full cursor-grab active:cursor-grabbing"
           />
 
-          {/* Subtle corner interaction hint (unobtrusive, no pills) */}
+          {/* Subtle corner interaction hint (orbit only — wheel scrolls page) */}
           {status === 'ready' && (
-            <div className="pointer-events-none absolute top-4 left-4 hidden sm:flex items-center gap-2 text-xs text-[#555555] bg-white/95 border border-[#E5E7EB] px-3 py-1.5 rounded-md">
-              <Move3D className="w-3.5 h-3.5 text-[#FF5A00]" aria-hidden="true" />
-              <span>ЛКМ — вращение · Колесо — масштаб</span>
+            <div className="pointer-events-none absolute top-4 left-4 hidden sm:flex items-center gap-2 text-xs text-[#555555] bg-white border border-[#E5E7EB] px-3 py-1.5 rounded-md">
+              <Move3D
+                className="w-3.5 h-3.5 text-[#FF5A00]"
+                aria-hidden="true"
+              />
+              <span>ЛКМ — вращение модели</span>
             </div>
           )}
 
@@ -620,7 +761,7 @@ export function JackViewer3D() {
             <div
               role="status"
               aria-live="polite"
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#F7F7F8] px-6"
+              className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6"
             >
               <div className="w-full max-w-xs space-y-3">
                 <div className="flex items-center justify-between text-xs font-medium text-[#111111]">
@@ -648,7 +789,7 @@ export function JackViewer3D() {
           {status === 'error' && (
             <div
               role="alert"
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#F7F7F8] px-6 text-center"
+              className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center"
             >
               <div className="max-w-md bg-white border border-[#E5E7EB] rounded-lg p-6 space-y-4">
                 <div className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-[#FF5A00]/10 text-[#FF5A00]">
@@ -679,7 +820,7 @@ export function JackViewer3D() {
             <div
               role="toolbar"
               aria-label="Управление 3D-сценой"
-              className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 shadow-sm"
+              className="flex flex-wrap md:flex-nowrap items-center justify-center gap-2 bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 shadow-sm"
             >
               <button
                 type="button"
@@ -720,15 +861,49 @@ export function JackViewer3D() {
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleResetView}
-                disabled={status !== 'ready'}
-                className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00]"
-              >
-                <RotateCcw className="w-4 h-4 text-[#555555]" aria-hidden="true" />
-                <span>Сбросить ракурс</span>
-              </button>
+              {/* Compact Zoom Slider Control (60%–200%) */}
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#E5E7EB] bg-[#F7F7F8]/70 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  disabled={status !== 'ready' || zoomPercent <= VIEWER_ZOOM_MIN}
+                  aria-label="Уменьшить масштаб 3D-модели"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors"
+                >
+                  <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <input
+                  type="range"
+                  min={VIEWER_ZOOM_MIN}
+                  max={VIEWER_ZOOM_MAX}
+                  step={5}
+                  value={zoomPercent}
+                  disabled={status !== 'ready'}
+                  onChange={(e) =>
+                    setZoomPercent(clampViewerZoomPercent(Number(e.target.value)))
+                  }
+                  aria-label="Масштаб 3D-модели"
+                  className="zoom-slider w-24 sm:w-28 accent-[#FF5A00] disabled:opacity-40 cursor-pointer"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  disabled={status !== 'ready' || zoomPercent >= VIEWER_ZOOM_MAX}
+                  aria-label="Увеличить масштаб 3D-модели"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <span
+                  data-testid="zoom-percent-readout"
+                  className="w-11 text-right font-mono text-xs font-semibold text-[#111111] tabular-nums select-none"
+                >
+                  {zoomPercent}%
+                </span>
+              </div>
             </div>
           </div>
         </div>

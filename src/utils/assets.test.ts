@@ -10,6 +10,8 @@ import {
   generateAnimationFilenames,
   clampStep,
   clampZoom,
+  clampViewerZoomPercent,
+  zoomPercentToDistance,
   computeModelFit,
 } from './assets';
 import {
@@ -59,13 +61,20 @@ test('project data includes all 6 technical specs, 5 structural parts, and 7 mod
   assert.ok(getAssetUrls(PROTOCOL_FILENAME)[0].endsWith('Protocol.pdf'));
 });
 
-test('clampStep and clampZoom enforce safe boundaries', () => {
+test('clampStep, clampZoom, and 3D zoom distance helpers enforce safe boundaries', () => {
   assert.equal(clampStep(0, 23), 1);
   assert.equal(clampStep(25, 23), 23);
   assert.equal(clampStep(12, 23), 12);
   assert.equal(clampZoom(0.1), 0.6);
   assert.equal(clampZoom(5.0), 2.2);
   assert.equal(clampZoom(1.25), 1.25);
+
+  assert.equal(clampViewerZoomPercent(20), 60);
+  assert.equal(clampViewerZoomPercent(300), 200);
+  assert.equal(clampViewerZoomPercent(125), 125);
+  assert.equal(zoomPercentToDistance(6, 100), 6);
+  assert.equal(zoomPercentToDistance(6, 200), 3);
+  assert.equal(zoomPercentToDistance(6, 60), 10);
 });
 
 test('computeModelFit scales proportionally and places base flush on y = 0', () => {
