@@ -1,3 +1,8 @@
+/**
+ * Проект: Интерактивный 3D-веб-сайт «Гидравлический бутылочный домкрат»
+ * Главный автор проекта и исходного кода: Фатеев Александр Алексеевич
+ */
+
 import { useState } from 'react';
 import { Download, Menu, X } from 'lucide-react';
 import { CDN_BASE_URL, MODEL_FILENAME } from '../utils/assets';

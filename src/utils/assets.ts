@@ -1,3 +1,8 @@
+/**
+ * Проект: Интерактивный 3D-веб-сайт «Гидравлический бутылочный домкрат»
+ * Главный автор проекта и исходного кода: Фатеев Александр Алексеевич
+ */
+
 export const CDN_BASE_URL =
   'https://cdn.jsdelivr.net/gh/Fate-Force-Company/domkrat@main/';
 export const RAW_BASE_URL =

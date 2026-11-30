@@ -38,6 +38,7 @@ function serveRootAssetsPlugin(): Plugin {
 }
 
 export default defineConfig({
+  base: '/',
   plugins: [react(), tailwindcss(), serveRootAssetsPlugin()],
   server: {
     port: 3000,

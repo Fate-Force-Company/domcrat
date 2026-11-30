@@ -2,6 +2,7 @@
   "name": "domkrat-3d-engineering",
   "private": true,
   "version": "1.0.0",
+  "author": "Фатеев Александр Алексеевич",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
