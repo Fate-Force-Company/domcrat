@@ -129,18 +129,18 @@ export function AnimationSection() {
       id="animation"
       ref={sectionRef}
       aria-labelledby="animation-heading"
-      className="py-20 lg:py-24 bg-[#F7F7F8] border-t border-[#E5E7EB]"
+      className="py-10 md:py-16 bg-[#F7F7F8] border-t border-[#E5E7EB]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7 sm:space-y-9">
         {/* Section header + Slider/Grid toggle */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="max-w-3xl space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6">
+          <div className="max-w-3xl space-y-2.5">
             <p className="text-xs font-mono text-[#FF5A00]">
               Этап II · Ключевые кадры I → Location, Rotation &amp; Scale · 23 шага
             </p>
             <h2
               id="animation-heading"
-              className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] text-balance"
+              className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-[#111111] text-balance"
             >
               Процесс создания 3D-анимации в Blender
             </h2>
@@ -153,20 +153,20 @@ export function AnimationSection() {
           <div
             role="tablist"
             aria-label="Режим просмотра скриншотов анимации"
-            className="inline-flex items-center p-1 bg-white border border-[#E5E7EB] rounded-lg self-start lg:self-auto shrink-0"
+            className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-white border border-[#E5E7EB] rounded-xl w-full sm:w-auto self-start lg:self-auto shrink-0"
           >
             <button
               type="button"
               role="tab"
               aria-selected={viewMode === 'slider'}
               onClick={() => setViewMode('slider')}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] ${
                 viewMode === 'slider'
                   ? 'bg-[#111111] text-white'
                   : 'text-[#555555] hover:text-[#111111]'
               }`}
             >
-              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+              <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Слайдер</span>
             </button>
             <button
@@ -174,28 +174,29 @@ export function AnimationSection() {
               role="tab"
               aria-selected={viewMode === 'grid'}
               onClick={() => setViewMode('grid')}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-2 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] ${
                 viewMode === 'grid'
                   ? 'bg-[#111111] text-white'
                   : 'text-[#555555] hover:text-[#111111]'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-              <span>Сетка всех 23 кадров</span>
+              <LayoutGrid className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">Сетка (23)</span>
+              <span className="hidden sm:inline">Сетка всех 23 кадров</span>
             </button>
           </div>
         </div>
 
         {/* SLIDER VIEW */}
         {viewMode === 'slider' && activeData && (
-          <div className="space-y-6">
-            <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden">
+          <div className="space-y-4 sm:space-y-5">
+            <div className="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden">
               {/* Top metadata bar */}
-              <div className="px-5 sm:px-6 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 text-xs sm:text-sm">
                   <span
                     data-testid="animation-step-counter"
-                    className="font-mono font-semibold text-[#111111] tabular-nums"
+                    className="font-mono font-semibold text-[#111111] tabular-nums whitespace-nowrap"
                   >
                     Шаг {activeData.step} / {totalSteps}
                   </span>
@@ -245,10 +246,10 @@ export function AnimationSection() {
                 </button>
               </div>
 
-              {/* Caption + Outliner Object Tags + Navigation controls */}
-              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-                <div className="space-y-3 max-w-3xl">
-                  <h3 className="text-base sm:text-lg font-bold text-[#111111]">
+              {/* Caption + Outliner Object Chips + Navigation controls */}
+              <div className="p-4 sm:p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5 sm:gap-6">
+                <div className="space-y-3 max-w-3xl min-w-0">
+                  <h3 className="text-base sm:text-lg font-semibold text-[#111111]">
                     {activeData.title}
                   </h3>
 
@@ -256,13 +257,13 @@ export function AnimationSection() {
                     aria-label="Выделенные объекты в Outliner Blender"
                     className="flex flex-wrap items-center gap-1.5"
                   >
-                    <span className="text-xs text-[#555555] mr-1">
-                      Объекты Outliner:
+                    <span className="text-xs text-[#555555] mr-0.5">
+                      Объекты:
                     </span>
                     {activeData.objects.map((obj) => (
                       <code
                         key={obj}
-                        className="font-mono text-xs text-[#111111] bg-[#F7F7F8] border border-[#E5E7EB] px-2 py-0.5 rounded"
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F7F8] border border-[#E5E7EB] font-mono text-xs text-[#111111]"
                       >
                         {obj}
                       </code>
@@ -274,14 +275,15 @@ export function AnimationSection() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 lg:pt-1">
+                {/* Mobile: full-width 50/50 grid; Desktop: compact pair */}
+                <div className="grid grid-cols-2 gap-2.5 w-full lg:flex lg:w-auto lg:items-center lg:gap-2 shrink-0 lg:pt-1">
                   <button
                     type="button"
                     onClick={goPrev}
                     aria-label="Предыдущий шаг анимации"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md transition-colors whitespace-nowrap"
+                    className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-xl lg:rounded-lg transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                   >
-                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Назад</span>
                   </button>
 
@@ -289,25 +291,32 @@ export function AnimationSection() {
                     type="button"
                     onClick={goNext}
                     aria-label="Следующий шаг анимации"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-md transition-colors whitespace-nowrap"
+                    className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-xl lg:rounded-lg transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] focus-visible:ring-offset-1"
                   >
                     <span>Вперёд</span>
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Horizontal thumbnail filmstrip (1..23 strictly numeric, lazy loaded) */}
+            {/* Horizontal thumbnail filmstrip (1..23 strictly numeric, lazy loaded, snap-x) */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#555555]">
-                <span>Быстрый переход по шагам (поддерживаются клавиши ← →)</span>
-                <span className="font-mono tabular-nums">1.png — 23.png</span>
+              <div className="flex items-center justify-between gap-3 text-xs text-[#555555]">
+                <span className="min-w-0">
+                  Быстрый переход по шагам{' '}
+                  <span className="hidden sm:inline">
+                    (поддерживаются клавиши ← →)
+                  </span>
+                </span>
+                <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                  1.png – 23.png
+                </span>
               </div>
               <div
                 ref={stripRef}
                 aria-label="Лента миниатюр 23 шагов анимации"
-                className="thin-scrollbar flex items-center gap-2.5 overflow-x-auto pb-2"
+                className="thin-scrollbar flex items-center gap-2.5 overflow-x-auto pb-1.5 snap-x snap-mandatory"
               >
                 {ANIMATION_STEPS.map((item, idx) => {
                   const isActive = item.step === currentStep;
@@ -321,7 +330,7 @@ export function AnimationSection() {
                       onClick={() => goToStep(item.step)}
                       aria-label={`Перейти к шагу ${item.step}: ${item.title}`}
                       aria-current={isActive ? 'step' : undefined}
-                      className={`group relative shrink-0 w-32 sm:w-36 rounded-lg overflow-hidden border-2 transition-colors text-left bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00] ${
+                      className={`group relative shrink-0 snap-start w-28 sm:w-36 rounded-xl overflow-hidden border-2 transition-colors text-left bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] ${
                         isActive
                           ? 'border-[#FF5A00]'
                           : 'border-[#E5E7EB] hover:border-[#9CA3AF]'
@@ -343,7 +352,7 @@ export function AnimationSection() {
                         >
                           {String(item.step).padStart(2, '0')}
                         </span>
-                        <span className="text-[11px] font-mono text-[#555555] tabular-nums">
+                        <span className="text-[11px] font-mono text-[#555555] tabular-nums whitespace-nowrap">
                           Кадр {item.frame}
                         </span>
                       </div>
@@ -366,7 +375,7 @@ export function AnimationSection() {
               return (
                 <div
                   key={item.step}
-                  className={`bg-white rounded-xl border overflow-hidden flex flex-col justify-between transition-colors ${
+                  className={`bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition-colors ${
                     isSelected
                       ? 'border-[#FF5A00]'
                       : 'border-[#E5E7EB] hover:border-[#9CA3AF]'
@@ -379,7 +388,7 @@ export function AnimationSection() {
                       setLightboxStep(item.step);
                     }}
                     aria-label={`Увеличить шаг ${item.step}: ${item.title}`}
-                    className="group text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FF5A00]"
+                    className="group text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF5A00]"
                   >
                     <div className="aspect-[16/9] bg-[#18181B] overflow-hidden">
                       <ResilientImage
@@ -391,21 +400,21 @@ export function AnimationSection() {
                     </div>
                     <div className="p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                        <span className="font-semibold text-[#111111] tabular-nums">
+                        <span className="font-semibold text-[#111111] tabular-nums whitespace-nowrap">
                           Шаг {item.step} / {totalSteps}
                         </span>
-                        <span className="px-2 py-0.5 rounded font-semibold text-[#FF5A00] bg-[#FFF5F0] border border-[#FF5A00]/30 tabular-nums whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md font-semibold text-[#FF5A00] bg-[#FFF5F0] border border-[#FF5A00]/30 tabular-nums whitespace-nowrap">
                           Кадр {item.frame} / {item.totalFrames}
                         </span>
                       </div>
                       <h3 className="text-sm font-semibold text-[#111111] leading-snug">
                         {item.title}
                       </h3>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {item.objects.map((obj) => (
                           <code
                             key={obj}
-                            className="font-mono text-[11px] text-[#111111] bg-[#F7F7F8] border border-[#E5E7EB] px-1.5 py-0.5 rounded"
+                            className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F7F8] border border-[#E5E7EB] font-mono text-[11px] text-[#111111]"
                           >
                             {obj}
                           </code>
@@ -506,7 +515,7 @@ export function AnimationSection() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto sm:items-center sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() =>
@@ -515,9 +524,9 @@ export function AnimationSection() {
                   )
                 }
                 aria-label="Предыдущий кадр в полноэкранном режиме"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-md transition-colors whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-xl sm:rounded-lg transition-colors whitespace-nowrap"
               >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Назад</span>
               </button>
               <button
@@ -528,10 +537,10 @@ export function AnimationSection() {
                   )
                 }
                 aria-label="Следующий кадр в полноэкранном режиме"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-md transition-colors whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-xl sm:rounded-lg transition-colors whitespace-nowrap"
               >
                 <span>Вперёд</span>
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
           </div>

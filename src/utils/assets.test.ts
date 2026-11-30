@@ -13,6 +13,7 @@ import {
   clampViewerZoomPercent,
   zoomPercentToDistance,
   computeModelFit,
+  computePdfEffectiveScale,
 } from './assets';
 import {
   SPECIFICATIONS,
@@ -87,6 +88,23 @@ test('clampStep, clampZoom, and 3D zoom distance helpers enforce safe boundaries
   assert.equal(zoomPercentToDistance(6, 100), 6);
   assert.equal(zoomPercentToDistance(6, 200), 3);
   assert.equal(zoomPercentToDistance(6, 60), 10);
+});
+
+test('computePdfEffectiveScale fits narrow mobile containers cleanly at 100% zoom and caps desktop width', () => {
+  const mobileInner = 330;
+  const pageWidth = 595;
+  const mobileScale = computePdfEffectiveScale(mobileInner, pageWidth, 1.0);
+  assert.ok(Math.floor(pageWidth * mobileScale) <= mobileInner);
+
+  const narrowInner = 260;
+  const narrowScale = computePdfEffectiveScale(narrowInner, pageWidth, 1.0);
+  assert.ok(Math.floor(pageWidth * narrowScale) <= narrowInner);
+
+  const desktopScale = computePdfEffectiveScale(1200, pageWidth, 1.0, 920);
+  assert.equal(Math.round(pageWidth * desktopScale), 920);
+
+  const zoomedScale = computePdfEffectiveScale(mobileInner, pageWidth, 1.4);
+  assert.ok(zoomedScale > mobileScale);
 });
 
 test('computeModelFit scales proportionally and places base flush on y = 0', () => {

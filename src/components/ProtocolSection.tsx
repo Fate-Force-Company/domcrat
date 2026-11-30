@@ -20,6 +20,7 @@ import {
   RAW_BASE_URL,
   clampStep,
   clampZoom,
+  computePdfEffectiveScale,
   fetchArrayBufferWithFallback,
 } from '../utils/assets';
 
@@ -49,12 +50,17 @@ export function ProtocolSection() {
   const primaryPdfUrl = `${CDN_BASE_URL}${PROTOCOL_FILENAME}`;
   const fallbackPdfUrl = `${RAW_BASE_URL}${PROTOCOL_FILENAME}`;
 
-  // Observe PDF container width for responsive fit-to-width scaling
+  // Observe real inner content width of PDF container (subtracting actual CSS padding + border)
   useEffect(() => {
     const el = viewerContainerRef.current;
     if (!el) return;
     const updateWidth = () => {
-      const nextWidth = Math.max(280, Math.floor(el.clientWidth - 32));
+      const style = window.getComputedStyle(el);
+      const padX =
+        (parseFloat(style.paddingLeft) || 0) +
+        (parseFloat(style.paddingRight) || 0);
+      // Subtract 4px (2px page border + 2px rounding safety margin) so zoom=100% never triggers horizontal scroll
+      const nextWidth = Math.max(200, Math.floor(el.clientWidth - padX - 4));
       setContainerWidth(nextWidth);
     };
     updateWidth();
@@ -144,19 +150,24 @@ export function ProtocolSection() {
         if (cancelled) return;
 
         const baseViewport = page.getViewport({ scale: 1 });
-        const maxFitWidth = Math.min(containerWidth, 920);
-        const fitScale = maxFitWidth / baseViewport.width;
-        const effectiveScale = fitScale * zoom;
+        const effectiveScale = computePdfEffectiveScale(
+          containerWidth,
+          baseViewport.width,
+          zoom,
+          920,
+        );
         const viewport = page.getViewport({ scale: effectiveScale });
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const context = canvas.getContext('2d');
         if (!context) return;
 
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        const cssWidth = Math.floor(viewport.width);
+        const cssHeight = Math.floor(viewport.height);
+        canvas.width = Math.floor(cssWidth * dpr);
+        canvas.height = Math.floor(cssHeight * dpr);
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
 
         const renderContext = {
           canvasContext: context,
@@ -224,17 +235,17 @@ export function ProtocolSection() {
     <section
       id="protocol"
       aria-labelledby="protocol-heading"
-      className="py-20 lg:py-24 bg-white border-t border-[#E5E7EB]"
+      className="py-10 md:py-16 bg-white border-t border-[#E5E7EB]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 md:space-y-12">
         {/* Section header */}
-        <div className="max-w-3xl space-y-3">
+        <div className="max-w-3xl space-y-2.5">
           <p className="text-xs font-mono text-[#FF5A00]">
             Этап I · Полигональное моделирование, материалы и рендер
           </p>
           <h2
             id="protocol-heading"
-            className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] text-balance"
+            className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-[#111111] text-balance"
           >
             Процесс создания 3D-модели в Blender (Протокол)
           </h2>
@@ -244,9 +255,9 @@ export function ProtocolSection() {
         </div>
 
         {/* 1. Interactive Modeling Steps Accordion (01-07) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg sm:text-xl font-bold text-[#111111]">
+        <div className="space-y-3.5 sm:space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg sm:text-xl font-semibold text-[#111111]">
               Конспект этапов моделирования (01–07)
             </h3>
             <span className="text-xs font-mono text-[#555555] hidden sm:inline">
@@ -254,7 +265,7 @@ export function ProtocolSection() {
             </span>
           </div>
 
-          <div className="border border-[#E5E7EB] rounded-xl divide-y divide-[#E5E7EB] overflow-hidden bg-white">
+          <div className="border border-[#E5E7EB] rounded-2xl divide-y divide-[#E5E7EB] overflow-hidden bg-white">
             {MODELING_STEPS.map((step) => {
               const isOpen = openStep === step.number;
               const contentId = `modeling-step-${step.number}`;
@@ -269,11 +280,11 @@ export function ProtocolSection() {
                     }
                     aria-expanded={isOpen}
                     aria-controls={contentId}
-                    className={`w-full text-left px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 transition-colors duration-150 ${
+                    className={`w-full text-left px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-3 sm:gap-4 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FF5A00] ${
                       isOpen ? 'bg-[#F7F7F8]' : 'bg-white hover:bg-[#F7F7F8]/70'
                     }`}
                   >
-                    <div className="flex items-baseline gap-4 min-w-0">
+                    <div className="flex items-baseline gap-3 sm:gap-4 min-w-0">
                       <span
                         className={`font-mono text-sm font-semibold tabular-nums shrink-0 ${
                           isOpen ? 'text-[#FF5A00]' : 'text-[#555555]'
@@ -282,10 +293,10 @@ export function ProtocolSection() {
                         {step.number}
                       </span>
                       <div className="min-w-0">
-                        <span className="block text-base font-semibold text-[#111111]">
+                        <span className="block text-sm sm:text-base font-semibold text-[#111111]">
                           {step.title}
                         </span>
-                        <span className="block text-xs sm:text-sm text-[#555555] mt-0.5 truncate">
+                        <span className="block text-xs sm:text-sm text-[#555555] mt-0.5 line-clamp-2 sm:truncate">
                           {step.summary}
                         </span>
                       </div>
@@ -304,20 +315,20 @@ export function ProtocolSection() {
                   {isOpen && (
                     <div
                       id={contentId}
-                      className="px-5 sm:px-6 pb-6 pt-2 bg-[#F7F7F8] border-t border-[#E5E7EB]/60"
+                      className="px-4 sm:px-6 pb-5 sm:pb-6 pt-2 bg-[#F7F7F8] border-t border-[#E5E7EB]/60"
                     >
-                      <div className="sm:pl-9 space-y-4">
+                      <div className="sm:pl-9 space-y-3.5 sm:space-y-4">
                         <p className="text-sm sm:text-base text-[#111111]/85 leading-relaxed max-w-4xl">
                           {step.details}
                         </p>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <span className="text-xs text-[#555555] mr-1">
                             Инструменты и клавиши:
                           </span>
                           {step.hotkeys.map((key) => (
                             <kbd
                               key={key}
-                              className="font-mono text-xs text-[#111111] bg-white border border-[#E5E7EB] px-2 py-0.5 rounded"
+                              className="font-mono text-xs text-[#111111] bg-white border border-[#E5E7EB] px-2 py-0.5 rounded-md"
                             >
                               {key}
                             </kbd>
@@ -333,10 +344,10 @@ export function ProtocolSection() {
         </div>
 
         {/* 2. Embedded High-DPI PDF.js Viewer for Protocol.pdf */}
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div className="space-y-3.5 sm:space-y-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2">
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#111111]">
+              <h3 className="text-lg sm:text-xl font-semibold text-[#111111]">
                 Оригинальный протокол моделирования
               </h3>
               <p className="text-xs sm:text-sm text-[#555555] mt-0.5">
@@ -347,7 +358,7 @@ export function ProtocolSection() {
               href={primaryPdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-md transition-colors self-start sm:self-auto whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-lg transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] focus-visible:ring-offset-2"
             >
               <ExternalLink className="w-4 h-4" aria-hidden="true" />
               <span>Открыть / Скачать Protocol.pdf</span>
@@ -357,30 +368,40 @@ export function ProtocolSection() {
           <div
             data-testid="pdf-viewer"
             data-state={pdfStatus}
-            className="border border-[#E5E7EB] rounded-xl overflow-hidden bg-[#F7F7F8]"
+            className="border border-[#E5E7EB] rounded-2xl overflow-hidden bg-[#F7F7F8]"
           >
-            {/* PDF Toolbar */}
-            <div className="bg-white border-b border-[#E5E7EB] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              {/* Pagination */}
-              <div className="flex items-center gap-2">
+            {/* PDF Toolbar: 2 clean non-overflowing rows on mobile (< md), 1 clean row on desktop (>= md) */}
+            <div className="bg-white border-b border-[#E5E7EB] p-3 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 md:gap-3">
+              {/* Row 1 (mobile): ← Пред. | 1 / 19 | След. → */}
+              <div className="flex items-center justify-between md:justify-start gap-2 w-full md:w-auto">
                 <button
                   type="button"
                   onClick={handlePrevPage}
                   disabled={pdfStatus !== 'ready' || pageNumber <= 1}
                   aria-label="Предыдущая страница протокола"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md disabled:opacity-40 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-lg disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                 >
-                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>Предыдущая</span>
+                  <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="md:hidden">Пред.</span>
+                  <span className="hidden md:inline">Предыдущая</span>
                 </button>
 
                 <span
                   data-testid="pdf-page-indicator"
-                  className="px-2.5 text-xs sm:text-sm font-mono text-[#111111] tabular-nums whitespace-nowrap"
+                  className="px-1.5 sm:px-2.5 text-xs sm:text-sm font-mono font-medium text-[#111111] tabular-nums whitespace-nowrap shrink-0 text-center"
                 >
-                  {pdfStatus === 'ready'
-                    ? `Стр. ${pageNumber} из ${numPages}`
-                    : 'Загрузка…'}
+                  {pdfStatus === 'ready' ? (
+                    <>
+                      <span className="md:hidden">
+                        {pageNumber} / {numPages}
+                      </span>
+                      <span className="hidden md:inline">
+                        Стр. {pageNumber} из {numPages}
+                      </span>
+                    </>
+                  ) : (
+                    'Загрузка…'
+                  )}
                 </span>
 
                 <button
@@ -388,54 +409,72 @@ export function ProtocolSection() {
                   onClick={handleNextPage}
                   disabled={pdfStatus !== 'ready' || pageNumber >= numPages}
                   aria-label="Следующая страница протокола"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md disabled:opacity-40 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-lg disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                 >
-                  <span>Следующая</span>
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  <span className="md:hidden">След.</span>
+                  <span className="hidden md:inline">Следующая</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
 
-              {/* Zoom controls */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleZoomOut}
-                  disabled={pdfStatus !== 'ready' || zoom <= 0.6}
-                  aria-label="Уменьшить масштаб PDF"
-                  className="inline-flex items-center justify-center w-8 h-8 text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md disabled:opacity-40 transition-colors"
+              {/* Row 2 (mobile): Zoom group on left + compact Открыть PDF on right */}
+              <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleZoomOut}
+                    disabled={pdfStatus !== 'ready' || zoom <= 0.6}
+                    aria-label="Уменьшить масштаб PDF"
+                    className="inline-flex items-center justify-center w-8 h-8 text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-lg disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
+                  >
+                    <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleZoomReset}
+                    disabled={pdfStatus !== 'ready'}
+                    aria-label="Сбросить масштаб PDF к 100%"
+                    className="px-2.5 h-8 text-xs font-mono text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-lg tabular-nums disabled:opacity-40 transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
+                  >
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleZoomIn}
+                    disabled={pdfStatus !== 'ready' || zoom >= 2.2}
+                    aria-label="Увеличить масштаб PDF"
+                    className="inline-flex items-center justify-center w-8 h-8 text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-lg disabled:opacity-40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
+                  >
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <a
+                  href={primaryPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="md:hidden inline-flex items-center gap-1.5 px-3 h-8 text-xs font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-lg transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                 >
-                  <ZoomOut className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleZoomReset}
-                  disabled={pdfStatus !== 'ready'}
-                  aria-label="Сбросить масштаб PDF к 100%"
-                  className="px-2.5 h-8 text-xs font-mono text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md tabular-nums disabled:opacity-40 transition-colors"
-                >
-                  {Math.round(zoom * 100)}%
-                </button>
-                <button
-                  type="button"
-                  onClick={handleZoomIn}
-                  disabled={pdfStatus !== 'ready' || zoom >= 2.2}
-                  aria-label="Увеличить масштаб PDF"
-                  className="inline-flex items-center justify-center w-8 h-8 text-[#111111] bg-white hover:bg-[#F7F7F8] border border-[#E5E7EB] rounded-md disabled:opacity-40 transition-colors"
-                >
-                  <ZoomIn className="w-4 h-4" aria-hidden="true" />
-                </button>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Открыть PDF</span>
+                </a>
               </div>
             </div>
 
-            {/* Canvas Viewport */}
+            {/* Canvas Viewport: auto-heights to rendered page proportions with p-3 on mobile, zero horizontal scroll at 100% */}
             <div
               ref={viewerContainerRef}
-              className="relative min-h-[420px] max-h-[780px] overflow-auto p-4 sm:p-6 flex justify-center items-start bg-[#F7F7F8]"
+              data-testid="pdf-viewport-scroll"
+              className={`thin-scrollbar relative p-3 sm:p-5 md:p-6 bg-[#F7F7F8] ${
+                zoom > 1.01
+                  ? 'overflow-auto max-h-[75vh] md:max-h-[780px]'
+                  : 'overflow-x-hidden overflow-y-auto md:max-h-[780px]'
+              }`}
             >
               {pdfStatus === 'loading' && (
                 <div
                   role="status"
-                  className="my-auto w-full max-w-xs py-16 space-y-3 text-center"
+                  className="mx-auto w-full max-w-xs py-12 space-y-3 text-center"
                 >
                   <FileText
                     className="w-7 h-7 text-[#FF5A00] mx-auto"
@@ -459,7 +498,7 @@ export function ProtocolSection() {
               )}
 
               {pdfStatus === 'ready' && (
-                <div className="relative bg-white border border-[#E5E7EB] shadow-sm">
+                <div className="relative mx-auto w-fit bg-white border border-[#E5E7EB] shadow-xs rounded-md overflow-hidden">
                   <canvas
                     ref={canvasRef}
                     data-testid="pdf-canvas"
@@ -468,7 +507,7 @@ export function ProtocolSection() {
                   />
                   {isRenderingPage && (
                     <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
-                      <span className="text-xs font-mono text-[#555555] bg-white border border-[#E5E7EB] px-3 py-1.5 rounded-md">
+                      <span className="text-xs font-mono text-[#555555] bg-white border border-[#E5E7EB] px-3 py-1.5 rounded-lg">
                         Отрисовка страницы…
                       </span>
                     </div>

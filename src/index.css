@@ -19,7 +19,13 @@
     font-family: var(--font-sans);
     background-color: #ffffff;
     color: #111111;
-    scroll-padding-top: 72px;
+    scroll-padding-top: 64px;
+  }
+
+  @media (min-width: 768px) {
+    html {
+      scroll-padding-top: 72px;
+    }
   }
 
   h1,
@@ -38,18 +44,24 @@
   text-wrap: balance;
 }
 
-/* Custom subtle horizontal scrollbar for thumbnail strip */
+/* Custom subtle horizontal scrollbar for thumbnail strip & PDF viewport */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
 .thin-scrollbar::-webkit-scrollbar {
-  height: 6px;
+  height: 5px;
+  width: 5px;
 }
 
 .thin-scrollbar::-webkit-scrollbar-track {
-  background: #f7f7f8;
+  background: transparent;
 }
 
 .thin-scrollbar::-webkit-scrollbar-thumb {
   background: #d1d5db;
-  border-radius: 3px;
+  border-radius: 9999px;
 }
 
 .thin-scrollbar::-webkit-scrollbar-thumb:hover {

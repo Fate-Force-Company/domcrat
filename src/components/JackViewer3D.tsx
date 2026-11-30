@@ -712,17 +712,21 @@ export function JackViewer3D() {
   }, [reloadToken]);
 
   return (
-    <section id="model" aria-labelledby="hero-title" className="pt-16 bg-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 lg:pt-8 lg:pb-12">
+    <section
+      id="model"
+      aria-labelledby="hero-title"
+      className="pt-14 md:pt-16 bg-white"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-10 md:pt-8 md:pb-16">
         {/* Compact minimalist title block */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 sm:gap-4 mb-4 sm:mb-5">
           <div>
-            <p className="text-xs font-mono text-[#555555] mb-1.5">
+            <p className="text-[11px] sm:text-xs font-mono text-[#555555] mb-1.5">
               Учебная инженерная работа · Blender 4.5 LTS · Stayer Red Force
             </p>
             <h1
               id="hero-title"
-              className="text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-tight text-[#111111] leading-[1.12] text-balance"
+              className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-[#111111] leading-[1.15] text-balance"
             >
               Гидравлический бутылочный домкрат
             </h1>
@@ -732,143 +736,154 @@ export function JackViewer3D() {
           </p>
         </div>
 
-        {/* Large clean studio 3D viewport with subtle radial gradient background */}
-        <div
-          data-testid="jack-3d-viewport"
-          data-state={status}
-          className="studio-viewport-bg relative w-full h-[68vh] min-h-[480px] max-h-[760px] rounded-xl border border-[#E5E7EB] overflow-hidden"
-        >
-          {/* Isolated dedicated WebGL canvas mount */}
+        {/* 3D Viewport + Responsive Control Dock wrapper */}
+        <div className="relative">
+          {/* Large clean studio 3D viewport with subtle radial gradient background */}
           <div
-            ref={mountRef}
-            data-testid="jack-3d-canvas"
-            className="w-full h-full cursor-grab active:cursor-grabbing"
-          />
-
-          {/* Subtle corner interaction hint (orbit only — wheel scrolls page) */}
-          {status === 'ready' && (
-            <div className="pointer-events-none absolute top-4 left-4 hidden sm:flex items-center gap-2 text-xs text-[#555555] bg-white border border-[#E5E7EB] px-3 py-1.5 rounded-md">
-              <Move3D
-                className="w-3.5 h-3.5 text-[#FF5A00]"
-                aria-hidden="true"
-              />
-              <span>ЛКМ — вращение модели</span>
-            </div>
-          )}
-
-          {/* Loading overlay with orange progress bar */}
-          {status === 'loading' && (
+            data-testid="jack-3d-viewport"
+            data-state={status}
+            className="studio-viewport-bg relative w-full h-[400px] sm:h-[480px] md:h-[620px] rounded-2xl border border-[#E5E7EB] overflow-hidden"
+          >
+            {/* Isolated dedicated WebGL canvas mount */}
             <div
-              role="status"
-              aria-live="polite"
-              className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6"
-            >
-              <div className="w-full max-w-xs space-y-3">
-                <div className="flex items-center justify-between text-xs font-medium text-[#111111]">
-                  <span>Загрузка 3D-модели domkrat.glb</span>
-                  <span className="font-mono tabular-nums text-[#FF5A00]">
-                    {progress}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#FF5A00] transition-transform duration-150 origin-left"
-                    style={{
-                      transform: `scaleX(${Math.max(0.05, progress / 100)})`,
-                    }}
-                  />
-                </div>
-                <p className="text-xs text-[#555555]">
-                  Подготовка студийного освещения и анимации узлов…
-                </p>
+              ref={mountRef}
+              data-testid="jack-3d-canvas"
+              className="w-full h-full cursor-grab active:cursor-grabbing"
+            />
+
+            {/* Corner interaction hint: swipe on mobile, LMB on desktop */}
+            {status === 'ready' && (
+              <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-[#555555] bg-white/95 border border-[#E5E7EB] px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg">
+                <Move3D
+                  className="w-3.5 h-3.5 text-[#FF5A00] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="md:hidden">Свайп — вращение модели</span>
+                <span className="hidden md:inline">ЛКМ — вращение модели</span>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Error overlay with retry action */}
-          {status === 'error' && (
-            <div
-              role="alert"
-              className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center"
-            >
-              <div className="max-w-md bg-white border border-[#E5E7EB] rounded-lg p-6 space-y-4">
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-[#FF5A00]/10 text-[#FF5A00]">
-                  <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="space-y-1.5">
-                  <h2 className="text-base font-semibold text-[#111111]">
-                    Ошибка загрузки 3D-сцены
-                  </h2>
-                  <p className="text-sm text-[#555555] leading-relaxed">
-                    {errorMessage || 'Не удалось загрузить файл domkrat.glb.'}
+            {/* Loading overlay with orange progress bar */}
+            {status === 'loading' && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6"
+              >
+                <div className="w-full max-w-xs space-y-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-[#111111]">
+                    <span>Загрузка 3D-модели domkrat.glb</span>
+                    <span className="font-mono tabular-nums text-[#FF5A00]">
+                      {progress}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-[#E5E7EB] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#FF5A00] transition-transform duration-150 origin-left"
+                      style={{
+                        transform: `scaleX(${Math.max(0.05, progress / 100)})`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-[#555555]">
+                    Подготовка студийного освещения и анимации узлов…
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-md transition-colors"
-                >
-                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                  <span>Повторить загрузку</span>
-                </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Minimalist bottom control dock (solid surface, zero backdrop-filter over WebGL) */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-[calc(100%-24px)] sm:w-auto max-w-full">
+            {/* Error overlay with retry action */}
+            {status === 'error' && (
+              <div
+                role="alert"
+                className="studio-viewport-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center"
+              >
+                <div className="max-w-md bg-white border border-[#E5E7EB] rounded-2xl p-6 space-y-4">
+                  <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-[#FF5A00]/10 text-[#FF5A00]">
+                    <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-base font-semibold text-[#111111]">
+                      Ошибка загрузки 3D-сцены
+                    </h2>
+                    <p className="text-sm text-[#555555] leading-relaxed">
+                      {errorMessage || 'Не удалось загрузить файл domkrat.glb.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRetry}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] rounded-lg transition-colors"
+                  >
+                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                    <span>Повторить загрузку</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Control Dock: static card directly below 3D viewport on mobile (< md); floating dock inside viewport bottom on desktop (>= md) */}
+          <div className="static mt-3 md:mt-0 md:absolute md:bottom-4 md:left-1/2 md:-translate-x-1/2 md:z-10 w-full md:w-auto md:max-w-[calc(100%-32px)]">
             <div
               role="toolbar"
               aria-label="Управление 3D-сценой"
-              className="flex flex-wrap md:flex-nowrap items-center justify-center gap-2 bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 shadow-sm"
+              className="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-2 bg-white border border-[#E5E7EB] rounded-2xl md:rounded-xl p-3 md:px-2.5 md:py-2 shadow-xs md:shadow-sm"
             >
-              <button
-                type="button"
-                onClick={() => setIsPlaying((prev) => !prev)}
-                disabled={status !== 'ready'}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] disabled:opacity-50 rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00]"
-              >
-                {isPlaying ? (
-                  <>
-                    <Pause className="w-4 h-4" aria-hidden="true" />
-                    <span>Пауза</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4" aria-hidden="true" />
-                    <span>Воспроизвести</span>
-                  </>
-                )}
-              </button>
+              {/* Row 1 on mobile: 50/50 grid; inline items on desktop */}
+              <div className="grid grid-cols-2 gap-2 md:contents">
+                <button
+                  type="button"
+                  onClick={() => setIsPlaying((prev) => !prev)}
+                  disabled={status !== 'ready'}
+                  className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 md:py-2 text-xs sm:text-sm font-semibold text-white bg-[#FF5A00] hover:bg-[#E04F00] disabled:opacity-50 rounded-xl md:rounded-lg transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] focus-visible:ring-offset-1"
+                >
+                  {isPlaying ? (
+                    <>
+                      <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Пауза</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="sm:hidden">Пуск</span>
+                      <span className="hidden sm:inline">Воспроизвести</span>
+                    </>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setAutoRotate((prev) => !prev)}
-                disabled={status !== 'ready'}
-                aria-pressed={autoRotate}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5A00] ${
-                  autoRotate
-                    ? 'bg-[#FFF5F0] border-[#FF5A00]/40 text-[#111111]'
-                    : 'bg-white border-[#E5E7EB] text-[#555555] hover:text-[#111111] hover:border-[#D1D5DB]'
-                }`}
-              >
-                <RotateCw
-                  className={`w-4 h-4 ${autoRotate ? 'text-[#FF5A00]' : 'text-[#555555]'}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  Вращение камеры: {autoRotate ? 'Вкл' : 'Выкл'}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoRotate((prev) => !prev)}
+                  disabled={status !== 'ready'}
+                  aria-pressed={autoRotate}
+                  className={`w-full md:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 md:py-2 text-xs sm:text-sm font-medium rounded-xl md:rounded-lg border transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00] focus-visible:ring-offset-1 ${
+                    autoRotate
+                      ? 'bg-[#FFF5F0] border-[#FF5A00]/40 text-[#111111]'
+                      : 'bg-white border-[#E5E7EB] text-[#555555] hover:text-[#111111] hover:border-[#D1D5DB]'
+                  }`}
+                >
+                  <RotateCw
+                    className={`w-4 h-4 shrink-0 ${autoRotate ? 'text-[#FF5A00]' : 'text-[#555555]'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="md:hidden">
+                    Вращение: {autoRotate ? 'Вкл' : 'Выкл'}
+                  </span>
+                  <span className="hidden md:inline">
+                    Вращение камеры: {autoRotate ? 'Вкл' : 'Выкл'}
+                  </span>
+                </button>
+              </div>
 
-              {/* Compact Zoom Slider Control (60%–200%) */}
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#E5E7EB] bg-[#F7F7F8]/70 shrink-0">
+              {/* Row 2 on mobile: full-width Zoom Slider (60%–200%); inline on desktop */}
+              <div className="flex items-center gap-2 md:gap-1.5 w-full md:w-auto px-2.5 py-1.5 rounded-xl md:rounded-lg border border-[#E5E7EB] bg-[#F7F7F8]/80 shrink-0">
                 <button
                   type="button"
                   onClick={handleZoomOut}
                   disabled={status !== 'ready' || zoomPercent <= VIEWER_ZOOM_MIN}
                   aria-label="Уменьшить масштаб 3D-модели"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                 >
                   <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -884,7 +899,7 @@ export function JackViewer3D() {
                     setZoomPercent(clampViewerZoomPercent(Number(e.target.value)))
                   }
                   aria-label="Масштаб 3D-модели"
-                  className="zoom-slider w-24 sm:w-28 accent-[#FF5A00] disabled:opacity-40 cursor-pointer"
+                  className="zoom-slider flex-1 min-w-0 md:flex-none md:w-28 accent-[#FF5A00] disabled:opacity-40 cursor-pointer"
                 />
 
                 <button
@@ -892,14 +907,14 @@ export function JackViewer3D() {
                   onClick={handleZoomIn}
                   disabled={status !== 'ready' || zoomPercent >= VIEWER_ZOOM_MAX}
                   aria-label="Увеличить масштаб 3D-модели"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md text-[#111111] hover:bg-white hover:text-[#FF5A00] disabled:opacity-40 transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A00]"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
 
                 <span
                   data-testid="zoom-percent-readout"
-                  className="w-11 text-right font-mono text-xs font-semibold text-[#111111] tabular-nums select-none"
+                  className="w-11 text-right font-mono text-xs font-semibold text-[#111111] tabular-nums select-none shrink-0"
                 >
                   {zoomPercent}%
                 </span>

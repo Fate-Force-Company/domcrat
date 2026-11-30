@@ -51,6 +51,24 @@ export function clampZoom(zoom: number, min = 0.6, max = 2.2): number {
   return Math.round(Math.max(min, Math.min(max, zoom)) * 100) / 100;
 }
 
+/**
+ * Computes the effective PDF.js scale so that at zoom = 1.0 the rendered page
+ * fits cleanly inside the real available container width (never overflowing
+ * horizontally on narrow 320-390px viewports) and caps comfortably on desktop.
+ */
+export function computePdfEffectiveScale(
+  availableInnerWidth: number,
+  pageBaseWidth: number,
+  zoom: number,
+  maxDesktopWidth = 920,
+): number {
+  const safeAvailable = Math.max(180, availableInnerWidth);
+  const safePageWidth = Math.max(1, pageBaseWidth);
+  const targetWidth = Math.min(safeAvailable, maxDesktopWidth);
+  const fitScale = targetWidth / safePageWidth;
+  return fitScale * clampZoom(zoom);
+}
+
 export const VIEWER_ZOOM_MIN = 60;
 export const VIEWER_ZOOM_MAX = 200;
 export const VIEWER_ZOOM_DEFAULT = 100;
