@@ -43,13 +43,25 @@ test('sortNumericAssetNames sorts 1.png..23.png numerically instead of alphabeti
   ]);
 });
 
-test('ANIMATION_STEPS contains exactly 23 entries strictly ordered 1..23', () => {
+test('ANIMATION_STEPS contains exactly 23 entries strictly ordered 1..23 with exact frames and Outliner objects', () => {
   assert.equal(ANIMATION_STEPS.length, 23);
   const expectedFiles = generateAnimationFilenames(23);
+  const expectedFrames = [
+    0, 45, 50, 50, 50, 75, 75, 100, 100, 125, 125, 150, 150, 175, 175, 200,
+    200, 215, 215, 250, 255, 265, 280,
+  ];
   ANIMATION_STEPS.forEach((item, index) => {
     assert.equal(item.step, index + 1);
     assert.equal(item.filename, expectedFiles[index]);
+    assert.equal(item.frame, expectedFrames[index]);
+    assert.equal(item.totalFrames, 300);
+    assert.ok(Array.isArray(item.objects) && item.objects.length >= 1);
   });
+  assert.equal(ANIMATION_STEPS[0].title, 'Исходное положение винтового узла');
+  assert.equal(
+    ANIMATION_STEPS[22].title,
+    'Закручивание винта и завершение цикла',
+  );
 });
 
 test('project data includes all 6 technical specs, 5 structural parts, and 7 modeling steps', () => {

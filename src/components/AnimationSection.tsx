@@ -192,20 +192,23 @@ export function AnimationSection() {
             <div className="bg-white border border-[#E5E7EB] rounded-xl overflow-hidden">
               {/* Top metadata bar */}
               <div className="px-5 sm:px-6 py-4 border-b border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
                   <span
                     data-testid="animation-step-counter"
-                    className="font-mono font-semibold text-[#FF5A00] tabular-nums"
+                    className="font-mono font-semibold text-[#111111] tabular-nums"
                   >
                     Шаг {activeData.step} / {totalSteps}
                   </span>
-                  <span className="text-[#E5E7EB]" aria-hidden="true">
-                    |
+                  <span
+                    data-testid="animation-frame-badge"
+                    className="inline-flex items-center px-2.5 py-0.5 rounded font-mono text-xs font-semibold text-[#FF5A00] bg-[#FFF5F0] border border-[#FF5A00]/30 tabular-nums whitespace-nowrap"
+                  >
+                    Кадр {activeData.frame} / {activeData.totalFrames}
                   </span>
-                  <span className="font-medium text-[#111111]">
-                    {activeData.phase}
-                  </span>
-                  <span className="text-[#E5E7EB] hidden sm:inline" aria-hidden="true">
+                  <span
+                    className="text-[#E5E7EB] hidden sm:inline"
+                    aria-hidden="true"
+                  >
                     ·
                   </span>
                   <span className="font-mono text-xs text-[#555555] hidden sm:inline">
@@ -218,7 +221,10 @@ export function AnimationSection() {
                   onClick={() => setLightboxStep(activeData.step)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#111111] bg-[#F7F7F8] hover:bg-[#ECEEEF] border border-[#E5E7EB] rounded-md transition-colors whitespace-nowrap"
                 >
-                  <Maximize2 className="w-3.5 h-3.5 text-[#FF5A00]" aria-hidden="true" />
+                  <Maximize2
+                    className="w-3.5 h-3.5 text-[#FF5A00]"
+                    aria-hidden="true"
+                  />
                   <span>На весь экран</span>
                 </button>
               </div>
@@ -233,28 +239,42 @@ export function AnimationSection() {
                 >
                   <ResilientImage
                     filename={activeData.filename}
-                    alt={`Шаг ${activeData.step} из ${totalSteps}: ${activeData.title} (Blender Timeline)`}
+                    alt={`Шаг ${activeData.step} из ${totalSteps} (Кадр ${activeData.frame}): ${activeData.title}`}
                     className="w-full h-full object-contain bg-[#18181B]"
                   />
                 </button>
               </div>
 
-              {/* Caption + Navigation controls */}
-              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div className="space-y-1.5 max-w-3xl">
+              {/* Caption + Outliner Object Tags + Navigation controls */}
+              <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+                <div className="space-y-3 max-w-3xl">
                   <h3 className="text-base sm:text-lg font-bold text-[#111111]">
                     {activeData.title}
                   </h3>
+
+                  <div
+                    aria-label="Выделенные объекты в Outliner Blender"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <span className="text-xs text-[#555555] mr-1">
+                      Объекты Outliner:
+                    </span>
+                    {activeData.objects.map((obj) => (
+                      <code
+                        key={obj}
+                        className="font-mono text-xs text-[#111111] bg-[#F7F7F8] border border-[#E5E7EB] px-2 py-0.5 rounded"
+                      >
+                        {obj}
+                      </code>
+                    ))}
+                  </div>
+
                   <p className="text-sm text-[#555555] leading-relaxed">
                     {activeData.caption}
                   </p>
-                  <p className="text-xs font-mono text-[#555555] pt-1">
-                    Активные объекты сцены:{' '}
-                    <span className="text-[#111111]">{activeData.objects}</span>
-                  </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 lg:pt-1">
                   <button
                     type="button"
                     onClick={goPrev}
@@ -323,8 +343,8 @@ export function AnimationSection() {
                         >
                           {String(item.step).padStart(2, '0')}
                         </span>
-                        <span className="text-[11px] font-mono text-[#555555]">
-                          {item.filename}
+                        <span className="text-[11px] font-mono text-[#555555] tabular-nums">
+                          Кадр {item.frame}
                         </span>
                       </div>
                     </button>
@@ -369,16 +389,28 @@ export function AnimationSection() {
                         className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                       />
                     </div>
-                    <div className="p-4 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-mono">
-                        <span className="font-semibold text-[#FF5A00] tabular-nums">
+                    <div className="p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                        <span className="font-semibold text-[#111111] tabular-nums">
                           Шаг {item.step} / {totalSteps}
                         </span>
-                        <span className="text-[#555555]">{item.filename}</span>
+                        <span className="px-2 py-0.5 rounded font-semibold text-[#FF5A00] bg-[#FFF5F0] border border-[#FF5A00]/30 tabular-nums whitespace-nowrap">
+                          Кадр {item.frame} / {item.totalFrames}
+                        </span>
                       </div>
                       <h3 className="text-sm font-semibold text-[#111111] leading-snug">
                         {item.title}
                       </h3>
+                      <div className="flex flex-wrap gap-1">
+                        {item.objects.map((obj) => (
+                          <code
+                            key={obj}
+                            className="font-mono text-[11px] text-[#111111] bg-[#F7F7F8] border border-[#E5E7EB] px-1.5 py-0.5 rounded"
+                          >
+                            {obj}
+                          </code>
+                        ))}
+                      </div>
                       <p className="text-xs text-[#555555] line-clamp-2 leading-relaxed">
                         {item.caption}
                       </p>
@@ -402,12 +434,12 @@ export function AnimationSection() {
         >
           {/* Lightbox top bar */}
           <div className="px-4 sm:px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-4 text-white">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="font-mono text-sm font-semibold text-[#FF5A00] tabular-nums whitespace-nowrap">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <span className="font-mono text-sm font-semibold text-white tabular-nums whitespace-nowrap">
                 Шаг {lightboxData.step} / {totalSteps}
               </span>
-              <span className="text-white/30" aria-hidden="true">
-                |
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded font-mono text-xs font-semibold text-white bg-[#FF5A00] tabular-nums whitespace-nowrap">
+                Кадр {lightboxData.frame} / {lightboxData.totalFrames}
               </span>
               <h3
                 id="lightbox-title"
@@ -448,19 +480,29 @@ export function AnimationSection() {
           >
             <ResilientImage
               filename={lightboxData.filename}
-              alt={`Полноэкранный скриншот — Шаг ${lightboxData.step}: ${lightboxData.title}`}
+              alt={`Полноэкранный скриншот — Шаг ${lightboxData.step} (Кадр ${lightboxData.frame}): ${lightboxData.title}`}
               className="max-w-full max-h-full object-contain rounded"
             />
           </div>
 
           {/* Lightbox bottom bar */}
           <div className="px-4 sm:px-6 py-4 border-t border-white/10 bg-[#111111] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
-            <div className="space-y-0.5 max-w-3xl">
+            <div className="space-y-2 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-white/60 mr-1">
+                  Объекты Outliner:
+                </span>
+                {lightboxData.objects.map((obj) => (
+                  <code
+                    key={obj}
+                    className="font-mono text-xs text-white bg-white/10 border border-white/15 px-2 py-0.5 rounded"
+                  >
+                    {obj}
+                  </code>
+                ))}
+              </div>
               <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
                 {lightboxData.caption}
-              </p>
-              <p className="text-xs font-mono text-white/60">
-                Объекты: {lightboxData.objects}
               </p>
             </div>
 
