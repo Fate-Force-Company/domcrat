@@ -7,7 +7,7 @@ export const CDN_BASE_URL =
   'https://cdn.jsdelivr.net/gh/Fate-Force-Company/domkrat@main/';
 export const RAW_BASE_URL =
   'https://raw.githubusercontent.com/Fate-Force-Company/domkrat/main/';
-export const GITHUB_REPO_URL = 'https://github.com/Fate-Force-Company/domkrat';
+export const GITHUB_REPO_URL = 'https://github.com/Fate-Force-Company/domcrat';
 
 export const MODEL_FILENAME = 'domkrat.glb';
 export const PROTOCOL_FILENAME = 'Protocol.pdf';
